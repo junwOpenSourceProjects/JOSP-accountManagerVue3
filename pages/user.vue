@@ -10,85 +10,96 @@
     <div class="card search-card">
       <div class="search-form">
         <div class="search-item">
-          <label class="search-label">用户名</label>
-          <UInput 
-            v-model="queryParams.username" 
-            placeholder="请输入用户名" 
+          <label class="search-label" for="search-username">用户名</label>
+          <UInput
+            id="search-username"
+            v-model="queryParams.username"
+            placeholder="请输入用户名"
             class="search-input"
+            @keyup.enter="handleQuery"
           />
         </div>
         <div class="search-item">
           <label class="search-label">状态</label>
-          <USelect 
-            v-model="queryParams.status" 
-            :items="statusOptions" 
+          <USelect
+            v-model="queryParams.status"
+            :items="statusOptions"
             placeholder="请选择状态"
             class="search-input"
-            clearable
+            data-testid="status-filter"
           />
         </div>
         <div class="search-actions">
-          <UButton color="primary" @click="handleQuery">查询</UButton>
-          <UButton variant="soft" @click="handleReset">重置</UButton>
+          <UButton color="primary" data-testid="search-btn" @click="handleQuery">查询</UButton>
+          <UButton variant="soft" color="neutral" data-testid="reset-btn" @click="handleReset">重置</UButton>
         </div>
       </div>
     </div>
 
     <!-- 操作栏 -->
     <div class="actions-bar">
-      <UButton color="primary" @click="handleAdd">
-        <template #leading>
-          <UIcon name="i-ph-plus" />
-        </template>
+      <UButton color="primary" icon="i-lucide-plus" data-testid="add-btn" @click="handleAdd">
         新增
       </UButton>
-      <UButton 
-        color="error" 
-        @click="handleBatchDelete" 
+      <UButton
+        color="error"
+        icon="i-lucide-trash-2"
+        data-testid="batch-delete-btn"
         :disabled="selectedRows.length === 0"
+        @click="handleBatchDelete"
       >
-        <template #leading>
-          <UIcon name="i-ph-trash" />
-        </template>
-        批量删除
+        批量删除{{ selectedRows.length ? ` (${selectedRows.length})` : '' }}
       </UButton>
     </div>
 
     <!-- 数据表格 -->
     <div class="card table-card">
-      <UTable 
-        :data="tableData" 
-        :columns="columns" 
+      <UTable
+        v-model:row-selection="rowSelection"
+        :data="tableData"
+        :columns="columns"
         :loading="loading"
-        v-model:selection="selectedRows"
+        :get-row-id="getRowId"
         class="user-table"
       >
-        <template #gender="{ row }">
-          <UBadge 
-            :color="row.gender === 1 ? 'primary' : row.gender === 2 ? 'error' : 'neutral'"
+        <template #gender-cell="{ row }">
+          <UBadge
+            :color="row.original.gender === 1 ? 'primary' : row.original.gender === 2 ? 'error' : 'neutral'"
             variant="subtle"
           >
-            {{ row.gender === 1 ? '男' : row.gender === 2 ? '女' : '未知' }}
-          </UBadge>
-        </template>
-        
-        <template #status="{ row }">
-          <UBadge 
-            :color="row.status === 1 ? 'success' : 'error'"
-            variant="subtle"
-          >
-            {{ row.status === 1 ? '启用' : '禁用' }}
+            {{ row.original.gender === 1 ? '男' : row.original.gender === 2 ? '女' : '未知' }}
           </UBadge>
         </template>
 
-        <template #actions="{ row }">
+        <template #status-cell="{ row }">
+          <UBadge :color="row.original.status === 1 ? 'success' : 'error'" variant="subtle">
+            {{ row.original.status === 1 ? '启用' : '禁用' }}
+          </UBadge>
+        </template>
+
+        <template #createTime-cell="{ row }">
+          {{ formatUserTime(row.original.createTime) }}
+        </template>
+
+        <template #actions-cell="{ row }">
           <div class="action-buttons">
-            <UButton variant="ghost" size="sm" @click="handleEdit(row)">
-              <UIcon name="i-ph-pencil" />
+            <UButton
+              variant="ghost"
+              size="sm"
+              icon="i-lucide-pencil"
+              :data-testid="`edit-btn-${row.original.id}`"
+              @click.stop="handleEdit(row.original)"
+            >
               编辑
             </UButton>
-            <UButton variant="ghost" size="sm" color="error" @click="handleDelete(row)">
-              <UIcon name="i-ph-trash" />
+            <UButton
+              variant="ghost"
+              size="sm"
+              color="error"
+              icon="i-lucide-trash-2"
+              :data-testid="`delete-btn-${row.original.id}`"
+              @click.stop="handleDelete(row.original)"
+            >
               删除
             </UButton>
           </div>
@@ -97,55 +108,73 @@
 
       <!-- 分页 -->
       <div class="pagination-wrapper">
-        <UPagination 
-          v-model:page="queryParams.page" 
-          v-model:page-size="queryParams.limit"
+        <USelect
+          v-model="queryParams.limit"
+          :items="pageSizeOptions"
+          class="page-size-select"
+          aria-label="每页条数"
+          @update:model-value="handleLimitChange"
+        />
+        <UPagination
+          v-model:page="queryParams.page"
+          :items-per-page="queryParams.limit"
           :total="total"
-          :page-sizes="[10, 20, 50, 100]"
-          @update:page-size="handleQuery"
+          @update:page="handlePageChange"
         />
       </div>
     </div>
 
-    <!-- 新增/编辑对话框 -->
-    <UModal v-model:open="dialogVisible" :title="dialogTitle" size="lg">
-      <div class="dialog-content">
+    <!-- 新增/编辑对话框：Nuxt UI v4 表单内容放在 #body，默认插槽仅用于触发器 -->
+    <UModal v-model:open="dialogVisible" :title="dialogTitle" :ui="{ content: 'sm:max-w-2xl' }">
+      <template #body>
         <div class="form-grid">
           <div class="form-item">
-            <label class="form-label">用户名 <span class="required">*</span></label>
-            <UInput 
-              v-model="form.username" 
+            <label class="form-label" for="form-username">用户名 <span class="required">*</span></label>
+            <UInput
+              id="form-username"
+              v-model="form.username"
               placeholder="请输入用户名"
               :disabled="!!form.id"
             />
           </div>
           <div class="form-item">
-            <label class="form-label">昵称 <span class="required">*</span></label>
-            <UInput v-model="form.nickname" placeholder="请输入昵称" />
+            <label class="form-label" for="form-nickname">昵称 <span class="required">*</span></label>
+            <UInput id="form-nickname" v-model="form.nickname" placeholder="请输入昵称" />
           </div>
           <div class="form-item">
-            <label class="form-label">邮箱</label>
-            <UInput v-model="form.email" placeholder="请输入邮箱" />
+            <label class="form-label" for="form-password">
+              密码 <span v-if="!form.id" class="required">*</span>
+            </label>
+            <UInput
+              id="form-password"
+              v-model="form.password"
+              type="password"
+              :placeholder="form.id ? '留空则不修改密码' : '请输入初始密码'"
+            />
           </div>
           <div class="form-item">
-            <label class="form-label">手机号</label>
-            <UInput v-model="form.phone" placeholder="请输入手机号" />
+            <label class="form-label" for="form-email">邮箱</label>
+            <UInput id="form-email" v-model="form.email" placeholder="请输入邮箱" />
           </div>
           <div class="form-item">
-            <label class="form-label">性别</label>
+            <label class="form-label" for="form-phone">手机号</label>
+            <UInput id="form-phone" v-model="form.phone" placeholder="请输入手机号" />
+          </div>
+          <div class="form-item">
+            <span class="form-label">性别</span>
             <URadioGroup v-model="form.gender" :items="genderOptions" />
           </div>
           <div class="form-item">
-            <label class="form-label">状态</label>
+            <span class="form-label">状态</span>
             <URadioGroup v-model="form.status" :items="statusRadioOptions" />
           </div>
         </div>
-      </div>
-      
+      </template>
+
       <template #footer>
         <div class="dialog-footer">
-          <UButton variant="soft" @click="dialogVisible = false">取消</UButton>
-          <UButton color="primary" @click="handleSubmit">确定</UButton>
+          <UButton variant="soft" color="neutral" data-testid="form-cancel-btn" @click="dialogVisible = false">取消</UButton>
+          <UButton color="primary" data-testid="form-submit-btn" @click="handleSubmit">确定</UButton>
         </div>
       </template>
     </UModal>
@@ -153,18 +182,24 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { h, ref, reactive, computed, onMounted, resolveComponent } from 'vue'
 import type { User } from '~/composables/useUserApi'
+import type { ColumnDef } from '@tanstack/vue-table'
 
 definePageMeta({
   layout: 'default'
 })
 
+const UCheckbox = resolveComponent('UCheckbox')
+const toast = useToast()
+const { confirm } = useConfirm()
+
 // 状态
 const loading = ref(false)
 const tableData = ref<User[]>([])
 const total = ref(0)
-const selectedRows = ref<User[]>([])
+const rowSelection = ref<Record<string, boolean>>({})
+const selectedRows = computed(() => filterSelectedUsers(tableData.value, rowSelection.value))
 const dialogVisible = ref(false)
 const dialogTitle = ref('')
 
@@ -173,13 +208,14 @@ const queryParams = reactive({
   page: 1,
   limit: 10,
   username: '',
-  status: null as number | null
+  status: undefined as number | undefined
 })
 
 // 表单
 const form = reactive<User>({
   id: undefined,
   username: '',
+  password: '',
   nickname: '',
   email: '',
   phone: '',
@@ -204,43 +240,80 @@ const genderOptions = [
   { label: '未知', value: 0 }
 ]
 
-// 表格列
-const columns = [
-  { type: 'selection', width: 55 },
-  { key: 'id', label: 'ID', width: 80 },
-  { key: 'username', label: '用户名' },
-  { key: 'nickname', label: '昵称' },
-  { key: 'email', label: '邮箱' },
-  { key: 'phone', label: '手机号' },
-  { key: 'gender', label: '性别', width: 80 },
-  { key: 'status', label: '状态', width: 80 },
-  { key: 'createTime', label: '创建时间', width: 180 },
-  { key: 'actions', label: '操作', width: 180, fixed: 'right' }
+const pageSizeOptions = [
+  { label: '10 条/页', value: 10 },
+  { label: '20 条/页', value: 20 },
+  { label: '50 条/页', value: 50 },
+  { label: '100 条/页', value: 100 }
 ]
+
+// TanStack Table 列定义：每列必须有 id 或 accessorKey，header 为字符串
+const columns: ColumnDef<User>[] = [
+  {
+    id: 'select',
+    enableSorting: false,
+    header: ({ table }) => h(UCheckbox, {
+      modelValue: table.getIsAllPageRowsSelected(),
+      indeterminate: table.getIsSomePageRowsSelected(),
+      'onUpdate:modelValue': (value: boolean | 'indeterminate') => table.toggleAllPageRowsSelected(!!value),
+      'aria-label': '全选本页'
+    }),
+    cell: ({ row }) => h(UCheckbox, {
+      modelValue: row.getIsSelected(),
+      'onUpdate:modelValue': (value: boolean | 'indeterminate') => row.toggleSelected(!!value),
+      'aria-label': '选择该行'
+    })
+  },
+  { accessorKey: 'id', header: 'ID' },
+  { accessorKey: 'username', header: '用户名' },
+  { accessorKey: 'nickname', header: '昵称' },
+  { accessorKey: 'email', header: '邮箱' },
+  { accessorKey: 'phone', header: '手机号' },
+  { accessorKey: 'gender', header: '性别' },
+  { accessorKey: 'status', header: '状态' },
+  { accessorKey: 'createTime', header: '创建时间' },
+  { id: 'actions', header: '操作' }
+]
+
+const getRowId = (row: User) => String(row.id)
+
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 // 查询
 const handleQuery = async () => {
   loading.value = true
   try {
     const res = await getUserPage(
-      queryParams.page, 
-      queryParams.limit, 
-      queryParams.username || undefined, 
-      queryParams.status ?? undefined
+      queryParams.page,
+      queryParams.limit,
+      queryParams.username || undefined,
+      queryParams.status
     )
-    tableData.value = res.data.records
-    total.value = res.data.total
+    tableData.value = res.data?.records ?? []
+    total.value = res.data?.total ?? 0
+    rowSelection.value = {}
   } catch (error) {
-    console.error('查询失败:', error)
+    tableData.value = []
+    total.value = 0
+    toast.add({ title: '查询失败', description: errorMessage(error), color: 'error' })
   } finally {
     loading.value = false
   }
 }
 
+const handlePageChange = () => {
+  handleQuery()
+}
+
+const handleLimitChange = () => {
+  queryParams.page = 1
+  handleQuery()
+}
+
 // 重置
 const handleReset = () => {
   queryParams.username = ''
-  queryParams.status = null
+  queryParams.status = undefined
   queryParams.page = 1
   handleQuery()
 }
@@ -251,6 +324,7 @@ const handleAdd = () => {
   Object.assign(form, {
     id: undefined,
     username: '',
+    password: '',
     nickname: '',
     email: '',
     phone: '',
@@ -263,53 +337,67 @@ const handleAdd = () => {
 // 编辑
 const handleEdit = (row: User) => {
   dialogTitle.value = '编辑用户'
-  Object.assign(form, row)
+  Object.assign(form, {
+    id: row.id,
+    username: row.username,
+    password: '',
+    nickname: row.nickname,
+    email: row.email,
+    phone: row.phone,
+    gender: row.gender ?? 0,
+    status: row.status ?? 1
+  })
   dialogVisible.value = true
 }
 
 // 提交
 const handleSubmit = async () => {
+  const isEdit = !!form.id
+  const { payload, error } = buildUserPayload(form as unknown as Record<string, unknown> & { username: string; nickname: string }, isEdit)
+  if (error || !payload) {
+    toast.add({ title: error || '表单校验失败', color: 'warning' })
+    return
+  }
   try {
-    if (form.id) {
-      await updateUser(form)
-      useToast().add({ title: '更新成功', color: 'success' })
+    if (isEdit) {
+      await updateUser(payload as unknown as User)
+      toast.add({ title: '更新成功', color: 'success' })
     } else {
-      await addUser(form)
-      useToast().add({ title: '新增成功', color: 'success' })
+      await addUser(payload as unknown as User)
+      toast.add({ title: '新增成功', color: 'success' })
     }
     dialogVisible.value = false
     handleQuery()
-  } catch (error: any) {
-    useToast().add({ title: error.message || '操作失败', color: 'error' })
+  } catch (err) {
+    toast.add({ title: '操作失败', description: errorMessage(err), color: 'error' })
   }
 }
 
 // 删除
 const handleDelete = async (row: User) => {
   try {
-    await useConfirm().confirm('确定要删除该用户吗？', '提示')
+    await confirm('确定要删除该用户吗？', '删除确认')
     await deleteUser(row.id!)
-    useToast().add({ title: '删除成功', color: 'success' })
+    toast.add({ title: '删除成功', color: 'success' })
     handleQuery()
-  } catch (error: any) {
-    if (error.message !== 'cancel') {
-      useToast().add({ title: error.message || '删除失败', color: 'error' })
-    }
+  } catch (err) {
+    if (err instanceof Error && err.message === 'cancel') return
+    toast.add({ title: '删除失败', description: errorMessage(err), color: 'error' })
   }
 }
 
 // 批量删除
 const handleBatchDelete = async () => {
   try {
-    await useConfirm().confirm(`确定要删除选中的 ${selectedRows.value.length} 个用户吗？`, '提示')
     const ids = selectedRows.value.map(item => item.id!)
+    if (!ids.length) return
+    await confirm(`确定要删除选中的 ${ids.length} 个用户吗？`, '批量删除确认')
     await batchDeleteUser(ids)
-    useToast().add({ title: '批量删除成功', color: 'success' })
+    toast.add({ title: '批量删除成功', color: 'success' })
     handleQuery()
-  } catch (error: any) {
-    if (error.message !== 'cancel') {
-      useToast().add({ title: error.message || '批量删除失败', color: 'error' })
-    }
+  } catch (err) {
+    if (err instanceof Error && err.message === 'cancel') return
+    toast.add({ title: '批量删除失败', description: errorMessage(err), color: 'error' })
   }
 }
 
@@ -359,6 +447,10 @@ onMounted(() => {
   color: var(--color-text-secondary);
 }
 
+.search-input {
+  width: 100%;
+}
+
 .search-actions {
   display: flex;
   gap: 12px;
@@ -372,7 +464,7 @@ onMounted(() => {
 
 .table-card {
   border-radius: 20px;
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .user-table {
@@ -381,23 +473,26 @@ onMounted(() => {
 
 .action-buttons {
   display: flex;
-  gap: 8px;
+  gap: 4px;
 }
 
 .pagination-wrapper {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
+  gap: 16px;
   padding: 24px 0 8px;
 }
 
-.dialog-content {
-  padding: 24px;
+.page-size-select {
+  width: 120px;
 }
 
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 24px;
+  gap: 20px 24px;
 }
 
 .form-item {
@@ -420,19 +515,19 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  padding: 16px 24px;
-  border-top: 1px solid var(--color-border-light);
+  width: 100%;
 }
 
 @media (max-width: 768px) {
   .search-form {
     flex-direction: column;
+    align-items: stretch;
   }
-  
+
   .search-item {
     width: 100%;
   }
-  
+
   .form-grid {
     grid-template-columns: 1fr;
   }

@@ -3,9 +3,9 @@ export default defineNuxtConfig({
   srcDir: '.',
   compatibilityDate: '2025-01-01',
   devtools: { enabled: true },
-  
+
   modules: ['@nuxt/ui'],
-  
+
   app: {
     head: {
       title: '账户管理系统',
@@ -13,9 +13,6 @@ export default defineNuxtConfig({
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'description', content: '账户管理系统前端' }
-      ],
-      style: [
-        { innerHTML: "body{font-family:'等线','DengXian','Microsoft YaHei',sans-serif}" }
       ]
     }
   },
@@ -28,9 +25,28 @@ export default defineNuxtConfig({
     }
   },
 
+  routeRules: {
+    '/api/**': {
+      proxy: `${process.env.ACCOUNT_BACKEND_TARGET || 'http://127.0.0.1:8088'}/api/**`
+    }
+  },
+
   ui: {
-    primary: '#1456f0',
-    gray: 'neutral',
     fonts: false
+  },
+
+  icon: {
+    // 本地打包图标并将图标接口放在 /__nuxt_icon，避免与 /api/** 后端代理冲突
+    serverBundle: false,
+    clientBundle: {
+      scan: true,
+      icons: [
+        'lucide:plus',
+        'lucide:trash-2',
+        'lucide:pencil'
+      ]
+    },
+    fallbackToApi: false,
+    localApiEndpoint: '/__nuxt_icon'
   }
 })
