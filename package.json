@@ -11,21 +11,12 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@nuxt/ui": "^4.12.0",
-    "nuxt": "^4.6.2",
-    "vue": "^3.5.44",
-    "vue-router": "^5.4.0"
+    "@nuxt/ui": "^4.13.3",
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.6"
   },
   "devDependencies": {
     "typescript": "^6.0.3"
-  },
-  "pnpm": {
-    "overrides": {
-      "vue": "^3.5.0",
-      "vite": "^8.0.0",
-      "esbuild": "^0.28.1",
-      "valibot@<1.4.2": "1.4.2",
-      "glob@<10.5.0": "10.5.0"
-    }
   }
 }
