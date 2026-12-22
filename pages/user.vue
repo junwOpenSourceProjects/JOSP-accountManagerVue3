@@ -16,7 +16,7 @@
             v-model="queryParams.username"
             placeholder="请输入用户名"
             class="search-input"
-            @keyup.enter="handleQuery"
+            @keyup.enter="handleSearch"
           />
         </div>
         <div class="search-item">
@@ -30,7 +30,7 @@
           />
         </div>
         <div class="search-actions">
-          <UButton color="primary" data-testid="search-btn" @click="handleQuery">查询</UButton>
+          <UButton color="primary" data-testid="search-btn" @click="handleSearch">查询</UButton>
           <UButton variant="soft" color="neutral" data-testid="reset-btn" @click="handleReset">重置</UButton>
         </div>
       </div>
@@ -299,6 +299,11 @@ const handleQuery = async () => {
   } finally {
     loading.value = false
   }
+}
+
+const handleSearch = () => {
+  queryParams.page = 1
+  handleQuery()
 }
 
 const handlePageChange = () => {
