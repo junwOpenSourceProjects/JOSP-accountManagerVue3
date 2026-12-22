@@ -1,6 +1,33 @@
+packages:
+- .
+allowBuilds:
+  '@parcel/watcher': true
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@swc/core': true
+  '@tailwindcss/oxide': true
+  bcrypt: true
+  better-sqlite3: true
+  bufferutil: true
+  core-js: true
+  core-js-pure: true
+  cpu-features: true
+  esbuild: true
+  fsevents: true
+  msw: true
+  node-libcurl: true
+  prisma: true
+  protobufjs: true
+  sharp: true
+  sqlite3: true
+  ssh2: true
+  unplugin-vue-components: true
+  unrs-resolver: true
+  utf-8-validate: true
+  vue-demi: true
+  workerd: true
+  zeromq: true
 overrides:
-  vue: "^3.5.0"
-  vite: "^8.0.0"
-  esbuild: "^0.28.1"
-  "valibot@<1.4.2": "1.4.2"
-  "glob@<10.5.0": "10.5.0"
+  minimatch@>=7.0.0 <11.0.1: ^11.0.1
+  minimatch@>=7.4.0 <=11.0.7: ^11.0.8
+  tar: ^8.1.12
