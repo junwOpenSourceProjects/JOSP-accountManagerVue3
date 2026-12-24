@@ -185,6 +185,15 @@
 import { h, ref, reactive, computed, onMounted, resolveComponent } from 'vue'
 import type { User } from '~/composables/useUserApi'
 import type { ColumnDef } from '@tanstack/vue-table'
+import {
+  applyUserSearch,
+  changeUserPageSize,
+  createUserQueryState,
+  goToUserPage,
+  resetUserSearch,
+  toUserPageRequest,
+  type UserQueryState
+} from '~/utils/userQuery'
 
 definePageMeta({
   layout: 'default'
@@ -204,12 +213,7 @@ const dialogVisible = ref(false)
 const dialogTitle = ref('')
 
 // 查询参数
-const queryParams = reactive({
-  page: 1,
-  limit: 10,
-  username: '',
-  status: undefined as number | undefined
-})
+const queryParams = reactive<UserQueryState>(createUserQueryState())
 
 // 表单
 const form = reactive<User>({
@@ -283,12 +287,8 @@ const errorMessage = (error: unknown) => (error instanceof Error ? error.message
 const handleQuery = async () => {
   loading.value = true
   try {
-    const res = await getUserPage(
-      queryParams.page,
-      queryParams.limit,
-      queryParams.username || undefined,
-      queryParams.status
-    )
+    const { page, limit, username, status } = toUserPageRequest(queryParams)
+    const res = await getUserPage(page, limit, username, status)
     tableData.value = res.data?.records ?? []
     total.value = res.data?.total ?? 0
     rowSelection.value = {}
@@ -302,24 +302,26 @@ const handleQuery = async () => {
 }
 
 const handleSearch = () => {
-  queryParams.page = 1
+  Object.assign(queryParams, applyUserSearch(queryParams, {
+    username: queryParams.username,
+    status: queryParams.status
+  }))
   handleQuery()
 }
 
-const handlePageChange = () => {
+const handlePageChange = (page?: number) => {
+  Object.assign(queryParams, goToUserPage(queryParams, page ?? queryParams.page))
   handleQuery()
 }
 
-const handleLimitChange = () => {
-  queryParams.page = 1
+const handleLimitChange = (limit?: number) => {
+  Object.assign(queryParams, changeUserPageSize(queryParams, limit ?? queryParams.limit))
   handleQuery()
 }
 
 // 重置
 const handleReset = () => {
-  queryParams.username = ''
-  queryParams.status = undefined
-  queryParams.page = 1
+  Object.assign(queryParams, resetUserSearch(queryParams))
   handleQuery()
 }
 

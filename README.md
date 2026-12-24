@@ -99,7 +99,19 @@ pnpm dev
 pnpm build      # 构建生产包
 pnpm generate   # 生成静态站点
 pnpm preview    # 预览生产构建
+pnpm lint       # ESLint 代码检查（@nuxt/eslint flat config）
+pnpm typecheck  # TypeScript 类型检查（nuxt typecheck）
+pnpm test       # 运行单元测试（node --test tests/*.test.mjs）
 ```
+
+### 测试与代码检查
+
+- 单元测试使用 Node 内置测试运行器（`node --test`），文件位于 `tests/`：
+  - `tests/userHelpers.test.mjs`：时间格式化、勾选用户过滤、表单校验与提交 payload 构造。
+  - `tests/userQuery.test.mjs`：列表搜索与分页状态逻辑——从任意页发起新搜索回到第 1 页、翻页保留关键词与状态、重置清空搜索条件、切换每页条数回到第 1 页。
+- 可测试的纯函数位于 `utils/userHelpers.ts` 与 `utils/userQuery.ts`，`pages/user.vue` 直接复用这些函数。
+- `pnpm lint` 使用 `@nuxt/eslint` 生成的 flat config（`eslint.config.mjs` 引入 `.nuxt/eslint.config.mjs`）。若未生成该文件，先执行一次 `pnpm exec nuxt prepare`（`pnpm install` 的 postinstall 会自动执行）。
+- 提交前建议依次执行：`pnpm lint && pnpm typecheck && pnpm test && pnpm build`。
 
 ### 后端地址配置
 
